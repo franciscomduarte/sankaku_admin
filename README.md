@@ -62,3 +62,20 @@ php artisan test      # usa SQLite em memória; não mexe no Postgres
 
 O sistema guarda nome, nascimento, contato e responsável de menores. Não guarda saúde nem documentos.
 Antes de usar em produção: HTTPS, senha forte para os professores, backups do banco e política de retenção/exclusão alinhada à política de privacidade do site.
+
+## Deploy automático (GitHub Actions → VPS)
+
+A cada push na `main`: o Actions roda os testes e, se passarem, entra na VPS por SSH e executa `deploy/deploy.sh`
+(git reset, composer, build, migrations em modo manutenção, caches, reload do PHP-FPM).
+
+**Uma vez só**
+1. Na VPS (Ubuntu 24.04), como root: baixe e leia `deploy/server-setup.sh` e rode
+   `DOMAIN=admin.sankaku.com.br CERT_EMAIL=seu@email bash setup.sh` (o DNS do domínio já deve apontar para a VPS).
+   Ele instala Nginx, PHP 8.4, PostgreSQL, Composer e Node; cria o usuário `deploy`, o banco e o `.env` de produção; não mexe em firewall nem em outros sites.
+2. Gere uma chave só para o deploy: `ssh-keygen -t ed25519 -f deploy_key -C github-actions` e coloque `deploy_key.pub`
+   em `/home/deploy/.ssh/authorized_keys` na VPS.
+3. No GitHub (Settings → Secrets and variables → Actions), crie: `DEPLOY_HOST` (IP ou hostname), `DEPLOY_USER` (`deploy`),
+   `DEPLOY_SSH_KEY` (conteúdo de `deploy_key`) e `DEPLOY_KNOWN_HOSTS` (saída de `ssh-keyscan -t ed25519 IP_DA_VPS`).
+4. Na VPS: `sudo -u deploy php /var/www/sankaku-admin/artisan sankaku:professor --admin` para criar o primeiro administrador.
+
+Sem os secrets, o job de deploy apenas avisa e termina sem erro.
